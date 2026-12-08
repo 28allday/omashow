@@ -185,9 +185,11 @@ Backend::~Backend() {
   cancelOperation();
   cancelJournal();
   cancelMediaJob();
-  // A clean exit leaves no journal behind — otherwise every launch would
-  // offer to recover from the last ordinary quit.
+  // A clean exit leaves neither journal nor lock behind — otherwise every
+  // launch would offer to recover from the last ordinary quit or leave a
+  // stale `.lock` beside the deck.
   Recovery::discard();
+  DeckLock::release();
 }
 
 void Backend::scheduleAutosave() {
@@ -532,7 +534,8 @@ void Backend::watchFile() {
   // Advisory only: it says who else has this open, and prevents nothing.
   const auto holder = DeckLock::check(path);
   m_openedElsewhere = holder.held && !holder.mine;
-  if (!m_openedElsewhere) DeckLock::take(path);
+  if (m_openedElsewhere) DeckLock::release();
+  else DeckLock::take(path);
   const QFileInfo info(path);
   m_fileStamp = info.lastModified();
   m_fileBytes = info.exists() ? info.size() : -1;
