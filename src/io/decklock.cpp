@@ -44,8 +44,10 @@ DeckLock::Holder DeckLock::check(const QString &deckPath) {
 }
 
 bool DeckLock::take(const QString &deckPath) {
-    release();
-    const auto path = pathFor(deckPath);
+    if (deckPath.isEmpty()) { release(); return false; }
+    const auto resolved = QFileInfo(deckPath).absoluteFilePath();
+    if (!held.isEmpty() && held != resolved) release();
+    const auto path = pathFor(resolved);
     if (path.isEmpty()) return false;
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return false;
@@ -54,7 +56,7 @@ bool DeckLock::take(const QString &deckPath) {
                            {"since", QDateTime::currentDateTime().toString(Qt::ISODate)}};
     file.write(QJsonDocument(json).toJson());
     if (!file.commit()) return false;
-    held = deckPath;
+    held = resolved;
     return true;
 }
 
